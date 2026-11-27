@@ -1,128 +1,103 @@
 package com.redmi.liquiddialer.core.shader
 
-import android.graphics.RuntimeShader
-import android.os.Build
-import androidx.annotation.RequiresApi
-import org.intellij.lang.annotations.Language
-
-/**
- * AGSL Glass Lens Shader
- * Real liquid glass that bends and refracts content behind it
- * (Convex lens effect + 7-sample chromatic dispersion).
- * Reference: GlassLensShader.kt (devraj-99/netmax-v3)
- */
+// Backdrop 2.0.0 lens shader (same as NETMAX), AGSL.
 object GlassLensShader {
-
-    @Language("AGSL")
     const val SHADER_SRC = """
-        uniform shader content;
-        uniform float2 size;
-        uniform float2 offset;
-        uniform float4 cornerRadii; // top-left, top-right, bottom-right, bottom-left
-        uniform float refractionHeight;
-        uniform float refractionAmount;
-        uniform float depthEffect;
-        uniform float chromaticAberration;
+uniform shader content;
 
-        float selectRadius(float2 p, float2 halfSize, float4 r) {
-            if (p.x < 0.0) {
-                return (p.y < 0.0) ? r.x : r.w;
-            } else {
-                return (p.y < 0.0) ? r.y : r.z;
-            }
-        }
+uniform float2 size;
+uniform float2 offset;
+uniform float4 cornerRadii;
+uniform float refractionHeight;
+uniform float refractionAmount;
+uniform float depthEffect;
+uniform float chromaticAberration;
 
-        float roundedBoxSDF(float2 p, float2 b, float4 r) {
-            float radius = selectRadius(p, b, r);
-            float2 q = abs(p) - b + float2(radius);
-            return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0))) - radius;
-        }
 
-        float circleMap(float x) {
-            x = clamp(x, 0.0, 1.0);
-            return 1.0 - sqrt(max(0.0, 1.0 - x * x));
-        }
-
-        half4 main(float2 fragCoord) {
-            float2 localCoord = fragCoord - offset;
-            float2 halfSize = size * 0.5;
-            float2 centerCoord = localCoord - halfSize;
-
-            float dist = roundedBoxSDF(centerCoord, halfSize, cornerRadii);
-
-            // If completely outside the glass element, discard or sample normal
-            if (dist > 0.0) {
-                return content.eval(fragCoord);
-            }
-
-            // Internal distance from edge (dist <= 0, so -dist is positive depth inside)
-            float edgeDist = -dist;
-            float2 displacement = float2(0.0);
-
-            // 1. Refraction strip near edge
-            if (edgeDist < refractionHeight && refractionHeight > 0.001) {
-                float eps = 1.0;
-                float dX = roundedBoxSDF(centerCoord + float2(eps, 0.0), halfSize, cornerRadii) -
-                           roundedBoxSDF(centerCoord - float2(eps, 0.0), halfSize, cornerRadii);
-                float dY = roundedBoxSDF(centerCoord + float2(0.0, eps), halfSize, cornerRadii) -
-                           roundedBoxSDF(centerCoord - float2(0.0, eps), halfSize, cornerRadii);
-                float2 normal = normalize(float2(dX, dY));
-
-                float normDist = edgeDist / refractionHeight;
-                float factor = circleMap(1.0 - normDist) * refractionAmount;
-                displacement += normal * factor;
-            }
-
-            // 2. Radial depth effect from center
-            float distFromCenter = length(centerCoord);
-            float maxDim = length(halfSize);
-            if (maxDim > 0.0) {
-                float2 dirFromCenter = normalize(centerCoord);
-                displacement += dirFromCenter * (distFromCenter / maxDim) * depthEffect;
-            }
-
-            // 3. Chromatic Aberration / Dispersion (7-sample kernel)
-            if (abs(chromaticAberration) > 0.001) {
-                float chroma = chromaticAberration;
-                float3 col = float3(0.0);
-                float totalWeight = 0.0;
-
-                // 7 samples along displacement / normal vector
-                float2 sampleDir = (length(displacement) > 0.001) ? normalize(displacement) : float2(0.0, 1.0);
-
-                for (int i = -3; i <= 3; i++) {
-                    float step = float(i) / 3.0;
-                    float2 sampleCoord = fragCoord + displacement + (sampleDir * step * chroma);
-                    half4 s = content.eval(sampleCoord);
-
-                    // Blend wavelengths into R, G, B channels
-                    float weight = 1.0 - abs(step) * 0.2;
-                    float rW = max(0.0, 1.0 - abs(step - 0.7));
-                    float gW = max(0.0, 1.0 - abs(step));
-                    float bW = max(0.0, 1.0 - abs(step + 0.7));
-
-                    col.r += s.r * rW * weight;
-                    col.g += s.g * gW * weight;
-                    col.b += s.b * bW * weight;
-                    totalWeight += weight;
-                }
-
-                if (totalWeight > 0.0) {
-                    col /= (totalWeight * 0.4);
-                }
-                return half4(col.r, col.g, col.b, 1.0);
-            }
-
-            return content.eval(fragCoord + displacement);
-        }
-    """
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun createShader(): RuntimeShader? {
-        return try {
-            RuntimeShader(SHADER_SRC)
-        } catch (e: Throwable) {
-            null
-        }
+float radiusAt(float2 coord, float4 radii) {
+    if (coord.x >= 0.0) {
+        if (coord.y <= 0.0) return radii.y;
+        else return radii.z;
+    } else {
+        if (coord.y <= 0.0) return radii.x;
+        else return radii.w;
     }
+}
+
+float sdRoundedRect(float2 coord, float2 halfSize, float radius) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
+    float outside = length(max(cornerCoord, 0.0)) - radius;
+    float inside = min(max(cornerCoord.x, cornerCoord.y), 0.0);
+    return outside + inside;
+}
+
+float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
+    if (cornerCoord.x >= 0.0 || cornerCoord.y >= 0.0) {
+        return sign(coord) * normalize(max(cornerCoord, 0.0));
+    } else {
+        float gradX = step(cornerCoord.y, cornerCoord.x);
+        return sign(coord) * float2(gradX, 1.0 - gradX);
+    }
+}
+
+float circleMap(float x) {
+    return 1.0 - sqrt(1.0 - x * x);
+}
+
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float2 centeredCoord = (coord + offset) - halfSize;
+    float radius = radiusAt(coord, cornerRadii);
+    
+    float sd = sdRoundedRect(centeredCoord, halfSize, radius);
+    if (-sd >= refractionHeight) {
+        return content.eval(coord);
+    }
+    sd = min(sd, 0.0);
+    
+    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
+    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
+    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));
+    
+    float2 refractedCoord = coord + d * grad;
+    float dispersionIntensity = chromaticAberration * ((centeredCoord.x * centeredCoord.y) / (halfSize.x * halfSize.y));
+    float2 dispersedCoord = d * grad * dispersionIntensity;
+    
+    half4 color = half4(0.0);
+    
+    half4 red = content.eval(refractedCoord + dispersedCoord);
+    color.r += red.r / 3.5;
+    color.a += red.a / 7.0;
+    
+    half4 orange = content.eval(refractedCoord + dispersedCoord * (2.0 / 3.0));
+    color.r += orange.r / 3.5;
+    color.g += orange.g / 7.0;
+    color.a += orange.a / 7.0;
+    
+    half4 yellow = content.eval(refractedCoord + dispersedCoord * (1.0 / 3.0));
+    color.r += yellow.r / 3.5;
+    color.g += yellow.g / 3.5;
+    color.a += yellow.a / 7.0;
+    
+    half4 green = content.eval(refractedCoord);
+    color.g += green.g / 3.5;
+    color.a += green.a / 7.0;
+    
+    half4 cyan = content.eval(refractedCoord - dispersedCoord * (1.0 / 3.0));
+    color.g += cyan.g / 3.5;
+    color.b += cyan.b / 3.0;
+    color.a += cyan.a / 7.0;
+    
+    half4 blue = content.eval(refractedCoord - dispersedCoord * (2.0 / 3.0));
+    color.b += blue.b / 3.0;
+    color.a += blue.a / 7.0;
+    
+    half4 purple = content.eval(refractedCoord - dispersedCoord);
+    color.r += purple.r / 7.0;
+    color.b += purple.b / 3.0;
+    color.a += purple.a / 7.0;
+    
+    return color;
+}"""
 }

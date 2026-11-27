@@ -79,7 +79,8 @@ import com.redmi.liquiddialer.feature.security.AppLockDialog
 import com.redmi.liquiddialer.feature.settings.AdvancedSettingsScreen
 import com.redmi.liquiddialer.feature.spam.BlocklistSheet
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.redmi.liquiddialer.core.ui.glass.glassSource
+import com.redmi.liquiddialer.core.ui.glass.rememberGlassState
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -101,7 +102,7 @@ fun HomeScreen(
     val contactsRepository = remember { ContactsRepository(context) }
 
     // Haze backdrop state for glass sampling
-    val hazeState = remember { HazeState() }
+    val hazeState = rememberGlassState()
 
     // Call and contact states
     var allCalls by remember { mutableStateOf<List<CallLogItem>>(emptyList()) }
@@ -176,7 +177,7 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = hazeState)
+                .glassSource(state = hazeState)
         ) {
             Column(
                 modifier = Modifier
@@ -256,7 +257,7 @@ fun HomeScreen(
                                     borderColor = Color(0xFF34C759).copy(alpha = 0.5f),
                                     rimIntensity = 0.95f
                                 ),
-                                hazeState = hazeState
+                                hazeState = null // inside source layer
                             ) {
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Icon(
