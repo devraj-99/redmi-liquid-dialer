@@ -57,7 +57,8 @@ fun Modifier.liquidGlass(
             shape = { shape },
             effects = {
                 colorControls(saturation = 1.15f)
-                blur(config.blur.toPx() * 0.5f)
+                val large = size.minDimension > 160.dp.toPx()
+                blur(if (large) 20.dp.toPx() else config.blur.toPx() * 0.5f)
                 val cornerShape = shape as? CornerBasedShape
                 if (cornerShape != null) {
                     val corner = minOf(
@@ -99,7 +100,8 @@ fun Modifier.liquidGlass(
             },
             shadow = null,
             onDrawSurface = {
-                drawRect(config.tintColor.copy(alpha = config.tintOpacity))
+                val large = size.minDimension > 160.dp.toPx()
+                drawRect(if (large) Color(0xFF14161A).copy(alpha = 0.55f) else config.tintColor.copy(alpha = config.tintOpacity))
             },
         )
         .border(config.borderWidth, Color.White.copy(alpha = 0.18f), shape)

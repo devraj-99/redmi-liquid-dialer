@@ -33,6 +33,7 @@ import re
 x=open('shots/'+__import__('os').environ.get('TAG','x')+'_ui_contacts.xml',encoding='utf8').read() if False else ''
 PY
 tap_text "Ramesh"; sleep 3; shot 3_contact_sheet
-adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell am start -n $PKG/.MainActivity; sleep 4
 tap_text "Keypad"; sleep 3; shot 4_keypad
+adb shell input text 5551234; sleep 2; shot 5_keypad_typed
 adb logcat -d -s AndroidRuntime:E > shots/${TAG}_crash.txt

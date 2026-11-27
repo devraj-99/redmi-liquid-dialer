@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +104,8 @@ fun HomeScreen(
 
     // Haze backdrop state for glass sampling
     val hazeState = rememberGlassState()
+    var headerHeightPx by remember { mutableStateOf(0) }
+    val headerHeightDp = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() }
 
     // Call and contact states
     var allCalls by remember { mutableStateOf<List<CallLogItem>>(emptyList()) }
@@ -182,32 +185,14 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
             ) {
-                // Header Cards (All / Missed / Blocked)
-                TopCardsHeader(
-                    selectedFilter = selectedFilter,
-                    allCount = allCalls.size,
-                    missedCount = missedCount,
-                    blockedCount = blockedCount,
-                    isScrolled = isScrolled,
-                    hazeState = null, // inside source layer
-                    onFilterSelect = { filter ->
-                        selectedFilter = filter
-                        if (filter == CallFilter.BLOCKED) {
-                            isSpamSheetOpen = true
-                        }
-                    },
-                    onMenuClick = { isSettingsOpen = true }
-                )
-
                 // Main Content List
                 when (currentTab) {
                     DialerTab.RECENTS -> {
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 120.dp)
+                            contentPadding = PaddingValues(top = headerHeightDp, bottom = 120.dp)
                         ) {
                             items(filteredCalls, key = { it.id }) { call ->
                                 CallLogItemRow(
@@ -228,7 +213,7 @@ fun HomeScreen(
                         Box(modifier = Modifier.fillMaxSize()) {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 120.dp)
+                                contentPadding = PaddingValues(top = headerHeightDp, bottom = 120.dp)
                             ) {
                                 items(contacts, key = { it.id }) { contact ->
                                     ContactItemRow(
@@ -294,6 +279,33 @@ fun HomeScreen(
                         )
                     )
             )
+        }
+
+        // HEADER: real glass, sibling of the sampled list (list scrolls under it)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { headerHeightPx = it.height }
+        ) {
+            Box(modifier = Modifier.statusBarsPadding()) {
+                // Header Cards (All / Missed / Blocked)
+                TopCardsHeader(
+                    selectedFilter = selectedFilter,
+                    allCount = allCalls.size,
+                    missedCount = missedCount,
+                    blockedCount = blockedCount,
+                    isScrolled = isScrolled,
+                    hazeState = hazeState,
+                    onFilterSelect = { filter ->
+                        selectedFilter = filter
+                        if (filter == CallFilter.BLOCKED) {
+                            isSpamSheetOpen = true
+                        }
+                    },
+                    onMenuClick = { isSettingsOpen = true }
+                )
+
+            }
         }
 
         // LAYER 3: FLOATING GLASS OVERLAYS (SIBLINGS OF BACKDROP, NEVER CHILDREN)
