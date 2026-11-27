@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Liquid Dialer</string>
+    <string name="tab_recents">Recents</string>
+    <string name="tab_contacts">Contacts</string>
+    <string name="filter_all">All Calls</string>
+    <string name="filter_missed">Missed</string>
+    <string name="filter_spam">Blocked</string>
+    <string name="action_message">Send a message</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_select">Select</string>
+    <string name="sim_1">SIM 1</string>
+    <string name="sim_2">SIM 2</string>
+</resources>
