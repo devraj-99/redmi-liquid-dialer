@@ -181,6 +181,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSource(state = hazeState)
+                .background(if (isAmoled) AmoledBlack else MaterialTheme.colorScheme.background)
         ) {
             Column(
                 modifier = Modifier
