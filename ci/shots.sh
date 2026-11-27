@@ -21,9 +21,10 @@ shot() { adb exec-out screencap -p > shots/${TAG}_$1.png; }
 adb uninstall $PKG >/dev/null 2>&1
 adb install -r $APK
 adb shell pm grant $PKG android.permission.READ_CONTACTS 2>/dev/null
-adb shell pm grant $PKG android.permission.READ_CALL_LOG 2>/dev/null
+for P in READ_CALL_LOG WRITE_CALL_LOG CALL_PHONE READ_PHONE_STATE; do adb shell pm grant $PKG android.permission.$P; done
 adb shell am start -n $PKG/.MainActivity; sleep 8; shot 1_home
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/${TAG}_ui_home.xml
+adb shell input swipe 360 1100 360 700 400; sleep 1; shot 1b_home_scrolled
 tap_text "Contacts"; sleep 3; shot 2_contacts
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/${TAG}_ui_contacts.xml
 # open first contact: find first clickable row below header
