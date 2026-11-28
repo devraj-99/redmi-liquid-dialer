@@ -15,8 +15,8 @@ read X Y < /tmp/xy.txt; echo "keypad btn $X $Y"; adb shell input tap $X $Y; slee
 adb exec-out screencap -p > shots/kp_0_open.png
 tapd(){ adb shell input tap $1 $2; sleep 1.5; }
 adb shell wm size; adb shell getprop ro.build.version.sdk
-tapd 155 226; adb exec-out screencap -p > shots/kp_a_after1.png
+adb shell dumpsys activity activities | grep -E 'topResumed' > shots/kp_top0.txt; tapd 155 226; adb exec-out screencap -p > shots/kp_a_after1.png
 tapd 359 342; adb exec-out screencap -p > shots/kp_b_after5.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/kp_ui_b.xml >/dev/null
-tapd 563 458; adb exec-out screencap -p > shots/kp_c_after9.png
-adb logcat -d -s AndroidRuntime:E > shots/kp_crash.txt
+adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumed' > shots/kp_top.txt
+adb logcat -b all -d > shots/kp_full.txt; grep -iE 'FATAL|signal [0-9]+|died|am_crash|am_proc_died|Force finishing|liquiddialer' shots/kp_full.txt | tail -60 > shots/kp_crash.txt
