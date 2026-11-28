@@ -1,2 +1,1 @@
-chmod +x ci/shots.sh
-./ci/shots.sh new.apk v120
+chmod +x ci/keypad.sh; ./ci/keypad.sh
